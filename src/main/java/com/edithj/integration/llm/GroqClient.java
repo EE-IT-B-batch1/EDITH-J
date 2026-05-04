@@ -6,11 +6,9 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.Set;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -25,14 +23,8 @@ public class GroqClient implements LlmClient {
     private static final Logger logger = LoggerFactory.getLogger(GroqClient.class);
     private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
     private static final URI CHAT_COMPLETIONS_URI = URI.create("https://api.groq.com/openai/v1/chat/completions");
-    private static final Duration CONNECT_TIMEOUT = Duration.ofSeconds(15);
-    private static final Duration REQUEST_TIMEOUT = Duration.ofSeconds(60);
-    private static final List<String> MODEL_PREFERENCES = List.of(
-            "llama-3.3-70b-versatile",
-            "llama3-70b-8192",
-            "llama3-8b-8192",
-            "llama-3.1-8b-instant");
-
+    private static final Duration CONNECT_TIMEOUT = Duration.ofSeconds(8);
+    private static final Duration REQUEST_TIMEOUT = Duration.ofSeconds(15);
     private final ModelConfig modelConfig;
     private final HttpClient httpClient;
     private final String resolvedModel;
@@ -47,7 +39,7 @@ public class GroqClient implements LlmClient {
         this.httpClient = HttpClient.newBuilder()
                 .connectTimeout(CONNECT_TIMEOUT)
                 .build();
-        this.resolvedModel = resolveModel();
+        this.resolvedModel = modelConfig.model();
     }
 
     @Override
@@ -118,62 +110,6 @@ public class GroqClient implements LlmClient {
             logger.error("Unexpected error while generating reply", exception);
             return "Unable to generate a reply right now.";
         }
-    }
-
-    private String resolveModel() {
-        String configuredModel = modelConfig.model();
-        if (!modelConfig.isConfigured()) {
-            return configuredModel;
-        }
-
-        try {
-            HttpRequest request = HttpRequest.newBuilder()
-                    .uri(URI.create(modelConfig.baseUrl() + "/models"))
-                    .timeout(modelConfig.requestTimeout())
-                    .header("Authorization", "Bearer " + modelConfig.apiKey())
-                    .GET()
-                    .build();
-
-            HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
-            if (response.statusCode() < 200 || response.statusCode() >= 300) {
-                return configuredModel;
-            }
-
-            Set<String> availableModels = parseAvailableModels(response.body());
-            if (availableModels.contains(configuredModel)) {
-                return configuredModel;
-            }
-
-            for (String preferredModel : MODEL_PREFERENCES) {
-                if (availableModels.contains(preferredModel)) {
-                    return preferredModel;
-                }
-            }
-
-            return configuredModel;
-        } catch (InterruptedException exception) {
-            Thread.currentThread().interrupt();
-            return configuredModel;
-        } catch (IOException | RuntimeException exception) {
-            return configuredModel;
-        }
-    }
-
-    private Set<String> parseAvailableModels(String responseBody) throws IOException {
-        JsonNode root = OBJECT_MAPPER.readTree(responseBody);
-        JsonNode data = root.path("data");
-        Set<String> models = new HashSet<>();
-
-        if (data.isArray()) {
-            for (JsonNode modelNode : data) {
-                JsonNode idNode = modelNode.path("id");
-                if (!idNode.isMissingNode() && !idNode.asText().isBlank()) {
-                    models.add(idNode.asText().trim());
-                }
-            }
-        }
-
-        return models;
     }
 
     private String formatHttpError(int statusCode, String responseBody) {

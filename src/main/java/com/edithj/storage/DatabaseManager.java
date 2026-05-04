@@ -24,6 +24,7 @@ public class DatabaseManager {
 
     private final Path databasePath;
     private final String jdbcUrl;
+    private boolean initialized;
 
     public DatabaseManager(Path databasePath) {
         this.databasePath = databasePath;
@@ -63,7 +64,7 @@ public class DatabaseManager {
     }
 
     private void pauseBeforeRetry(int attempt) throws InterruptedException {
-        long delayMillis = 150L * attempt;
+        long delayMillis = 75L * attempt;
         if (delayMillis > 0) {
             Thread.sleep(delayMillis);
         }
@@ -77,6 +78,10 @@ public class DatabaseManager {
     }
 
     public synchronized void initialize() {
+        if (initialized) {
+            return;
+        }
+
         try {
             Files.createDirectories(databasePath.toAbsolutePath().getParent());
         } catch (IOException exception) {
@@ -213,6 +218,7 @@ public class DatabaseManager {
                     "SQLite schema initialization completed successfully.",
                     Instant.now(),
                     Map.of("databasePath", databasePath.toString())));
+            initialized = true;
         } catch (SQLException exception) {
             throw new IllegalStateException("Unable to initialize SQLite schema", exception);
         }

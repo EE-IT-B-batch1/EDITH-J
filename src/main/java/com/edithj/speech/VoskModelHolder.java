@@ -8,9 +8,9 @@ import java.util.logging.Logger;
 import org.vosk.Model;
 
 /**
- * FIX: Singleton holder for the Vosk acoustic model.
- * The Model object (~11 MB native memory) is loaded exactly ONCE per process.
- * All speech engine instances share this single model reference.
+ * FIX: Singleton holder for the Vosk acoustic model. The Model object (~11 MB
+ * native memory) is loaded exactly ONCE per process. All speech engine
+ * instances share this single model reference.
  */
 public final class VoskModelHolder {
 
@@ -27,8 +27,8 @@ public final class VoskModelHolder {
     }
 
     /**
-     * Returns the shared Vosk {@link Model}, or {@code null} if the model
-     * could not be loaded. Callers must check {@link #isAvailable()} first.
+     * Returns the shared Vosk {@link Model}, or {@code null} if the model could
+     * not be loaded. Callers must check {@link #isAvailable()} first.
      */
     public static Model get() {
         return MODEL;
@@ -43,18 +43,17 @@ public final class VoskModelHolder {
     }
 
     // ── private ───────────────────────────────────────────────────────────────
-
     private static Model loadOnce() {
         Path modelPath = VoskSpeechConfig.resolveModelPath();
 
         if (!Files.isDirectory(modelPath)) {
-            LOG.warning("Vosk model directory not found at " + modelPath
+            LOG.warning(() -> "Vosk model directory not found at " + modelPath
                     + " — speech recognition will be unavailable.");
             return null;
         }
 
         try {
-            LOG.info("Loading Vosk model from " + modelPath + " (one-time startup load)");
+            LOG.info(() -> "Loading Vosk model from " + modelPath + " (one-time startup load)");
             Model model = new Model(modelPath.toString());
             LOG.info("Vosk model loaded successfully.");
             return model;

@@ -22,7 +22,7 @@ public final class AppConfig {
             Map.entry("edith.automation.musicUrl", "https://music.youtube.com"),
             Map.entry("groq.base-url", "https://api.groq.com/openai/v1"),
             Map.entry("groq.model", "llama-3.3-70b-versatile"),
-            Map.entry("groq.timeout-seconds", "30"),
+            Map.entry("groq.timeout-seconds", "15"),
             Map.entry("groq.temperature", "0.2"),
             Map.entry("worldmonitor.base-url", "https://www.worldmonitor.app"),
             Map.entry("app.port", "8080"),
@@ -113,10 +113,9 @@ public final class AppConfig {
     }
 
     /**
-     * Resolves a configuration value with precedence:
-     * 1. Environment Variable (normalized key, e.g. "edith.ai.provider" -> "EDITH_AI_PROVIDER")
-     * 2. Properties file (edith.properties)
-     * 3. Provided default value.
+     * Resolves a configuration value with precedence: 1. Environment Variable
+     * (normalized key, e.g. "edith.ai.provider" -> "EDITH_AI_PROVIDER") 2.
+     * Properties file (edith.properties) 3. Provided default value.
      */
     public String get(String key, String defaultValue) {
         return resolve(this.envConfig, this.properties, key, defaultValue);
@@ -149,7 +148,7 @@ public final class AppConfig {
         AppPaths.ensureRuntimeDirectories();
         ensureUserConfigTemplate();
 
-        Path[] candidates = new Path[] {
+        Path[] candidates = new Path[]{
             AppPaths.userConfigPath(),
             AppPaths.bundledConfigDirectory().resolve(LOCAL_OVERRIDE_FILE),
             AppPaths.workingDirectoryConfigPath()

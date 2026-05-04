@@ -62,42 +62,56 @@ public class DesktopToolsCommandHandler implements CommandHandler {
     private final PreferencesService preferencesService;
 
     public DesktopToolsCommandHandler() {
-        this(new AppLauncherService(),
+        this(AppConfig.load(),
+                new AppLauncherService(),
                 new SystemClipboardService(),
                 new SystemDesktopFileService(),
                 new NoteService(RepositoryFactory.createNoteRepository()),
                 new ReminderService(RepositoryFactory.createReminderRepository()),
                 new InMemoryTaskSessionState(),
-                new InMemoryFocusSessionState(),
-                AppConfig.load().isDevSmokeLaunchersEnabled(),
-                AppConfig.load().isDesktopFileOpenEnabled(),
-                AppConfig.load().isDesktopClipboardWriteEnabled());
+                new InMemoryFocusSessionState());
     }
 
     public DesktopToolsCommandHandler(AppLauncherService launcherService) {
-        this(launcherService,
+        this(AppConfig.load(),
+                launcherService,
                 new SystemClipboardService(),
                 new SystemDesktopFileService(),
                 new NoteService(RepositoryFactory.createNoteRepository()),
                 new ReminderService(RepositoryFactory.createReminderRepository()),
                 new InMemoryTaskSessionState(),
-                new InMemoryFocusSessionState(),
-                AppConfig.load().isDevSmokeLaunchersEnabled(),
-                AppConfig.load().isDesktopFileOpenEnabled(),
-                AppConfig.load().isDesktopClipboardWriteEnabled());
+                new InMemoryFocusSessionState());
     }
 
     public DesktopToolsCommandHandler(AppLauncherService launcherService, NoteService noteService, ReminderService reminderService) {
-        this(launcherService,
+        this(AppConfig.load(),
+                launcherService,
                 new SystemClipboardService(),
                 new SystemDesktopFileService(),
                 noteService,
                 reminderService,
                 new InMemoryTaskSessionState(),
-                new InMemoryFocusSessionState(),
-                AppConfig.load().isDevSmokeLaunchersEnabled(),
-                AppConfig.load().isDesktopFileOpenEnabled(),
-                AppConfig.load().isDesktopClipboardWriteEnabled());
+                new InMemoryFocusSessionState());
+    }
+
+    private DesktopToolsCommandHandler(AppConfig appConfig,
+            AppLauncherService launcherService,
+            ClipboardService clipboardService,
+            DesktopFileService desktopFileService,
+            NoteService noteService,
+            ReminderService reminderService,
+            TaskSessionState taskSessionState,
+            FocusSessionState focusSessionState) {
+        this(launcherService,
+                clipboardService,
+                desktopFileService,
+                noteService,
+                reminderService,
+                taskSessionState,
+                focusSessionState,
+                appConfig.isDevSmokeLaunchersEnabled(),
+                appConfig.isDesktopFileOpenEnabled(),
+                appConfig.isDesktopClipboardWriteEnabled());
     }
 
     public DesktopToolsCommandHandler(AppLauncherService launcherService,

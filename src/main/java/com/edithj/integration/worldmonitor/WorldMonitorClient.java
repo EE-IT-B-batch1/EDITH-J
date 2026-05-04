@@ -46,7 +46,11 @@ public class WorldMonitorClient {
     private final ConcurrentMap<String, CacheEntry> cache = new ConcurrentHashMap<>();
 
     public WorldMonitorClient() {
-        this(AppConfig.load().envConfig(), AppConfig.load().properties());
+        this(AppConfig.load());
+    }
+
+    private WorldMonitorClient(AppConfig appConfig) {
+        this(appConfig.envConfig(), appConfig.properties());
     }
 
     WorldMonitorClient(EnvConfig envConfig, java.util.Properties properties) {

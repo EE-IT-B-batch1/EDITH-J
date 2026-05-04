@@ -29,7 +29,7 @@ public class WeatherCommandHandler implements CommandHandler {
     private final HttpClient httpClient;
 
     public WeatherCommandHandler() {
-        this(HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(8)).build());
+        this(HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build());
     }
 
     public WeatherCommandHandler(HttpClient httpClient) {
@@ -53,7 +53,7 @@ public class WeatherCommandHandler implements CommandHandler {
             String encodedLocation = URLEncoder.encode(location, StandardCharsets.UTF_8);
             HttpRequest request = HttpRequest.newBuilder()
                     .uri(URI.create("https://wttr.in/" + encodedLocation + "?format=j1"))
-                    .timeout(Duration.ofSeconds(10))
+                    .timeout(Duration.ofSeconds(5))
                     .GET()
                     .build();
 

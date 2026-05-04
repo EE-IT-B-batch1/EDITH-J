@@ -7,13 +7,7 @@ import java.util.Locale;
 import java.util.Objects;
 import java.util.Set;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-
 import com.edithj.integration.llm.LlmClient;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 
 /**
  * Two-stage classifier for EDITH intents: rule-based first, then LLM refinement
@@ -21,18 +15,12 @@ import com.fasterxml.jackson.databind.ObjectMapper;
  */
 public class IntentClassifier {
 
-    private static final Logger logger = LoggerFactory.getLogger(IntentClassifier.class);
-    private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
-
     private static final double HIGH_CONFIDENCE = 0.90d;
     private static final double MEDIUM_CONFIDENCE = 0.78d;
     private static final double LOW_CONFIDENCE = 0.45d;
-    private static final double LLM_REFINED_CONFIDENCE = 0.84d;
-
-    private final LlmClient llmClient;
 
     public IntentClassifier(LlmClient llmClient) {
-        this.llmClient = Objects.requireNonNull(llmClient, "llmClient");
+        Objects.requireNonNull(llmClient, "llmClient");
     }
 
     public Classification classify(String rawInput) {
@@ -48,15 +36,9 @@ public class IntentClassifier {
         double confidenceScore = ruleEvaluation.confidenceScore();
 
         if (ruleEvaluation.ambiguous()) {
-            LlmEvaluation llmEvaluation = stageTwoLlmRefinement(normalized);
-            if (llmEvaluation != null && llmEvaluation.intent() != null) {
-                finalIntent = llmEvaluation.intent();
-                if (!llmEvaluation.targets().isEmpty()) {
-                    targets = llmEvaluation.targets();
-                }
-                refinedByLlm = true;
-                confidenceScore = LLM_REFINED_CONFIDENCE;
-            }
+            // Keep the hot path responsive by avoiding a second LLM round-trip here.
+            // The rule-based result is still good enough to either route directly or ask
+            // for clarification without stalling the response thread.
         }
 
         return new Classification(finalIntent, List.copyOf(targets), normalized, refinedByLlm, ruleEvaluation.candidates(), confidenceScore);
@@ -137,59 +119,6 @@ public class IntentClassifier {
         };
     }
 
-    private LlmEvaluation stageTwoLlmRefinement(String normalized) {
-        String prompt = """
-                You are an intent classifier for a desktop assistant named EDITH.
-                Given the user input, return JSON with fields:
-                - intent (one of: OPEN_APP, CLOSE_APP, DESKTOP_TOOLS, FILE_SEARCH, ASK_WORLD, ASK_WORLD_RISK, ASK_WORLD_MARKETS, ASK_LOCAL_KB, ASK_WEB, GENERAL_CHAT)
-                - targets (list of strings like app names, regions, tickers, file names, doc hints)
-                Do not answer the question.
-
-                User input: %s
-                """.formatted(normalized);
-
-        try {
-            String raw = llmClient.generateReply(prompt);
-            if (raw == null || raw.isBlank()) {
-                return null;
-            }
-
-            JsonNode root = OBJECT_MAPPER.readTree(extractJson(raw));
-            String rawIntent = root.path("intent").asText("").trim();
-            Intent intent = parseIntent(rawIntent);
-            if (intent == null) {
-                return null;
-            }
-
-            List<String> targets = new ArrayList<>();
-            JsonNode targetsNode = root.path("targets");
-            if (targetsNode.isArray()) {
-                for (JsonNode targetNode : targetsNode) {
-                    String value = targetNode.asText("").trim();
-                    if (!value.isBlank()) {
-                        targets.add(value);
-                    }
-                }
-            }
-
-            return new LlmEvaluation(intent, List.copyOf(targets));
-        } catch (JsonProcessingException | RuntimeException exception) {
-            logger.debug("LLM intent refinement failed ({}); using rule-based result",
-                    exception.getClass().getSimpleName());
-            return null;
-        }
-    }
-
-    private String extractJson(String raw) {
-        String trimmed = raw.trim();
-        int start = trimmed.indexOf('{');
-        int end = trimmed.lastIndexOf('}');
-        if (start >= 0 && end > start) {
-            return trimmed.substring(start, end + 1);
-        }
-        return trimmed;
-    }
-
     private boolean looksLikeFileSearchRequest(String lower) {
         return (lower.startsWith("find ") || lower.startsWith("search ") || lower.startsWith("locate ")
                 || lower.startsWith("look for ") || lower.startsWith("look up "))
@@ -211,18 +140,6 @@ public class IntentClassifier {
                 .replaceAll("(?i)\\b(files?|documents?|pdfs?|docx|docs?|reports?|presentations?|spreadsheets?|notes?)\\b", "")
                 .replaceAll("\\s+", " ")
                 .trim();
-    }
-
-    private Intent parseIntent(String value) {
-        if (value == null || value.isBlank()) {
-            return null;
-        }
-
-        try {
-            return Intent.valueOf(value.trim().toUpperCase(Locale.ROOT));
-        } catch (IllegalArgumentException exception) {
-            return null;
-        }
     }
 
     private String normalize(String input) {
@@ -257,7 +174,4 @@ public class IntentClassifier {
 
     }
 
-    private record LlmEvaluation(Intent intent, List<String> targets) {
-
-    }
 }

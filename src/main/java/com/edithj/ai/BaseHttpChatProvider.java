@@ -16,6 +16,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 abstract class BaseHttpChatProvider implements ChatProvider {
 
     private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
+    private static final Duration REQUEST_TIMEOUT = Duration.ofSeconds(15);
 
     private final String providerName;
     private final HttpClient httpClient;
@@ -44,7 +45,7 @@ abstract class BaseHttpChatProvider implements ChatProvider {
 
         HttpRequest.Builder builder = HttpRequest.newBuilder()
                 .uri(uri)
-                .timeout(Duration.ofSeconds(60))
+                .timeout(REQUEST_TIMEOUT)
                 .header("Content-Type", "application/json")
                 .POST(HttpRequest.BodyPublishers.ofString(requestBody, StandardCharsets.UTF_8));
 

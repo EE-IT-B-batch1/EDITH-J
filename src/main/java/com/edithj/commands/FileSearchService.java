@@ -28,10 +28,15 @@ public class FileSearchService {
     private final List<String> allowedDirs;
 
     public FileSearchService() {
-        this(AiConfig.load(), AppConfig.load(),
-                AppConfig.load().get("edith.search.maxResults", String.valueOf(DEFAULT_MAX_RESULTS)),
-                AppConfig.load().get("edith.search.allowedDirs", DEFAULT_ALLOWED_DIRS),
-                AppConfig.load().get("edith.search.excludeExtensions", DEFAULT_EXCLUDED_EXTENSIONS));
+        this(AiConfig.load(), AppConfig.load());
+    }
+
+    private FileSearchService(AiConfig aiConfig, AppConfig appConfig) {
+        this(aiConfig,
+                appConfig,
+                appConfig.get("edith.search.maxResults", String.valueOf(DEFAULT_MAX_RESULTS)),
+                appConfig.get("edith.search.allowedDirs", DEFAULT_ALLOWED_DIRS),
+                appConfig.get("edith.search.excludeExtensions", DEFAULT_EXCLUDED_EXTENSIONS));
     }
 
     FileSearchService(AiConfig aiConfig, AppConfig appConfig, String maxResultsValue, String allowedDirsValue, String excludeExtensionsValue) {
@@ -55,13 +60,21 @@ public class FileSearchService {
                 continue;
             }
             try (Stream<Path> stream = Files.walk(root, MAX_SEARCH_DEPTH)) {
-                stream.filter(Files::isRegularFile)
+                var iterator = stream.filter(Files::isRegularFile)
                         .filter(path -> isAllowedByRoot(path, roots))
                         .filter(path -> matchesExtension(path, normalizedExtension))
                         .filter(path -> matchesQuery(path, normalizedQuery))
-                        .forEach(path -> addSearchResult(results, path));
+                        .iterator();
+
+                while (iterator.hasNext() && results.size() < maxResults) {
+                    addSearchResult(results, iterator.next());
+                }
             } catch (IOException ignored) {
                 // Best-effort scan.
+            }
+
+            if (results.size() >= maxResults) {
+                break;
             }
         }
 

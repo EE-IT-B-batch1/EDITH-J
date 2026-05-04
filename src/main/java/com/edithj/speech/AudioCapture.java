@@ -81,7 +81,7 @@ public class AudioCapture {
         Thread thread = captureThread;
         if (thread != null) {
             try {
-                thread.join(1_500);
+                thread.join(300);
             } catch (InterruptedException interruptedException) {
                 Thread.currentThread().interrupt();
             }
