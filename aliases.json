@@ -1,0 +1,17 @@
+{
+  "google chrome": {
+    "win": "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe",
+    "mac": "open -a \"Google Chrome\"",
+    "linux": "google-chrome"
+  },
+  "vscode": {
+    "win": "code",
+    "mac": "code",
+    "linux": "code"
+  },
+  "os index": {
+    "win": "explorer.exe",
+    "mac": "open /",
+    "linux": "xdg-open /"
+  }
+}

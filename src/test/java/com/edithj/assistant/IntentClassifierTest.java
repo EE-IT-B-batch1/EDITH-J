@@ -4,6 +4,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.concurrent.atomic.AtomicInteger;
+
 import org.junit.jupiter.api.Test;
 
 import com.edithj.integration.llm.LlmClient;
@@ -53,5 +55,23 @@ class IntentClassifierTest {
         assertTrue(classification.llmRefined());
         assertTrue(classification.candidates().size() > 1);
         assertTrue(classification.confidenceScore() >= 0.80d);
+    }
+
+    @Test
+    void classify_onlineNlpFailureUsesCooldownToAvoidRepeatedProviderHits() {
+        AtomicInteger callCount = new AtomicInteger();
+        IntentClassifier classifier = new IntentClassifier(prompt -> {
+            callCount.incrementAndGet();
+            return "Groq request failed with HTTP 503";
+        });
+
+        IntentClassifier.Classification first = classifier.classify("open notes from our documents");
+        IntentClassifier.Classification second = classifier.classify("open notes from our documents");
+
+        assertEquals(Intent.OPEN_APP, first.intent());
+        assertEquals(Intent.OPEN_APP, second.intent());
+        assertEquals(1, callCount.get());
+        assertFalse(first.llmRefined());
+        assertFalse(second.llmRefined());
     }
 }

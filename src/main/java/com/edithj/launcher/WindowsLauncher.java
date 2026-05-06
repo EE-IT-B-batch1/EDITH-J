@@ -85,6 +85,28 @@ public class WindowsLauncher {
         }
     }
 
+    public String previewLaunchCommand(String appName) {
+        if (appName == null || appName.isBlank()) {
+            return "";
+        }
+
+        String normalized = appName.toLowerCase().trim();
+        String mapped = APPS.getOrDefault(normalized, appName.trim());
+
+        if (mapped.startsWith("ms-")) {
+            return "cmd /c start " + mapped;
+        }
+
+        return mapped;
+    }
+
+    public String previewUrlCommand(String url) {
+        if (url == null || url.isBlank()) {
+            return "";
+        }
+        return "cmd /c start \"\" \"" + url + "\"";
+    }
+
     /**
      * Open a URL in the default browser.
      */

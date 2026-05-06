@@ -39,18 +39,22 @@ public class CrossPlatformLauncher {
     private String launchApp(String appName) {
         try {
             boolean success;
+            String commandPreview;
 
             if (IS_WINDOWS) {
                 WindowsLauncher launcher = new WindowsLauncher();
+                commandPreview = launcher.previewLaunchCommand(appName);
                 success = launcher.launch(appName);
             } else if (IS_MAC || IS_LINUX) {
+                commandPreview = buildUnixAppCommandPreview(appName);
                 success = launchUnixApp(appName);
             } else {
+                commandPreview = appName;
                 success = launchGenericApp(appName);
             }
 
             if (success) {
-                return "Launched " + appName + ".";
+                return "Launched " + appName + ". Command: " + commandPreview;
             } else {
                 return "Could not find or launch " + appName + ".";
             }
@@ -62,18 +66,22 @@ public class CrossPlatformLauncher {
     private String launchUrl(String url) {
         try {
             boolean success;
+            String commandPreview;
 
             if (IS_WINDOWS) {
                 WindowsLauncher launcher = new WindowsLauncher();
+                commandPreview = launcher.previewUrlCommand(url);
                 success = launcher.launchUrl(url);
             } else if (IS_MAC || IS_LINUX) {
+                commandPreview = buildUnixUrlCommandPreview(url);
                 success = launchUnixUrl(url);
             } else {
+                commandPreview = "browse " + url;
                 success = launchGenericUrl(url);
             }
 
             if (success) {
-                return "Opening " + url + ".";
+                return "Opening " + url + ". Command: " + commandPreview;
             } else {
                 return "Could not open URL: " + url;
             }
@@ -122,6 +130,23 @@ public class CrossPlatformLauncher {
         } catch (IOException exception) {
             return false;
         }
+    }
+
+    private String buildUnixAppCommandPreview(String appName) {
+        java.util.Map<String, String> aliases = new java.util.HashMap<>();
+        aliases.put("notepad", "gedit");
+        aliases.put("calculator", "galculator");
+        aliases.put("calc", "galculator");
+        aliases.put("text editor", "gedit");
+        aliases.put("chrome", "google-chrome");
+        aliases.put("firefox", "firefox");
+
+        String resolved = aliases.getOrDefault(appName.toLowerCase(), appName);
+        return resolved;
+    }
+
+    private String buildUnixUrlCommandPreview(String url) {
+        return "xdg-open \"" + url + "\"";
     }
 
     private boolean launchUnixUrl(String url) throws IOException {

@@ -20,6 +20,7 @@ import java.util.Set;
 import com.edithj.assistant.AssistantTelemetry;
 import com.edithj.assistant.IntentType;
 import com.edithj.config.AppConfig;
+import com.edithj.config.PreferencesService;
 import com.edithj.desktop.ClipboardService;
 import com.edithj.desktop.DesktopFileService;
 import com.edithj.desktop.SystemClipboardService;
@@ -35,7 +36,6 @@ import com.edithj.notes.NoteService;
 import com.edithj.reminders.Reminder;
 import com.edithj.reminders.ReminderService;
 import com.edithj.storage.RepositoryFactory;
-import com.edithj.config.PreferencesService;
 
 public class DesktopToolsCommandHandler implements CommandHandler {
 
@@ -489,7 +489,9 @@ public class DesktopToolsCommandHandler implements CommandHandler {
             }
             Path downloads = desktopFileService.downloadsPath();
             logAction("Opened Downloads");
-            return launcherService.launchApp(downloads.toString());
+            String preview = buildOpenCommandForPath(downloads);
+            String result = launcherService.launchApp(downloads.toString());
+            return "Command: " + preview + "\n" + result;
         }
 
         if (lower.startsWith("recent files")) {
@@ -523,7 +525,9 @@ public class DesktopToolsCommandHandler implements CommandHandler {
             }
             Path top = matches.get(0);
             logAction("Opened file " + top.getFileName());
-            return launcherService.launchApp(top.toString());
+            String preview = buildOpenCommandForPath(top);
+            String result = launcherService.launchApp(top.toString());
+            return "Command: " + preview + "\n" + result;
         }
 
         StringBuilder sb = new StringBuilder("Matching files:\n");
@@ -576,6 +580,18 @@ public class DesktopToolsCommandHandler implements CommandHandler {
                     .append("\n");
         }
         return sb.toString().trim();
+    }
+
+    private String buildOpenCommandForPath(Path target) {
+        String path = target.toAbsolutePath().normalize().toString();
+        String os = System.getProperty("os.name", "").toLowerCase(Locale.ROOT);
+        if (os.contains("win")) {
+            return "start \"\" \"" + path + "\"";
+        }
+        if (os.contains("mac")) {
+            return "open \"" + path + "\"";
+        }
+        return "xdg-open \"" + path + "\"";
     }
 
     private String handleFocus(String input, String lower) {

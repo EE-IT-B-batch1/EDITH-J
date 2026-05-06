@@ -113,6 +113,8 @@ public class IntentRouter {
         if (isFileSearchCommand(input)) {
             return IntentType.FILE_SEARCH;
         }
+        // CRITICAL: Check explicit desktop commands (including "open file") BEFORE generic "open" verb prefix
+        // This prevents "open file resume" from being misclassified as APP_LAUNCH
         if (isExplicitDesktopCommand(input) || IntentLexicon.looksLikeDesktopToolsRequest(input)) {
             return IntentType.DESKTOP_TOOLS;
         }

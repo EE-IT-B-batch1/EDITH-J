@@ -44,9 +44,10 @@ public class AudioCapture {
             return;
         }
 
+        TargetDataLine line = null;
         try {
             DataLine.Info info = new DataLine.Info(TargetDataLine.class, format);
-            TargetDataLine line = resolveInputLine(info);
+            line = resolveInputLine(info);
             line.open(format);
             line.start();
 
@@ -59,8 +60,18 @@ public class AudioCapture {
             captureThread = thread;
             thread.start();
         } catch (javax.sound.sampled.LineUnavailableException exception) {
+            // Clean up audio line if it was partially initialized
+            if (line != null) {
+                try {
+                    line.stop();
+                    line.close();
+                } catch (Exception ignored) {
+                }
+            }
             recording = false;
             microphone = null;
+            pcmBuffer = null;
+            captureThread = null;
             throw new IllegalStateException("Unable to start audio recording", exception);
         }
     }
@@ -74,8 +85,11 @@ public class AudioCapture {
 
         TargetDataLine line = microphone;
         if (line != null) {
-            line.stop();
-            line.close();
+            try {
+                line.stop();
+                line.close();
+            } catch (Exception ignored) {
+            }
         }
 
         Thread thread = captureThread;
@@ -90,8 +104,14 @@ public class AudioCapture {
         microphone = null;
         captureThread = null;
 
-        byte[] pcmBytes = pcmBuffer != null ? pcmBuffer.toByteArray() : new byte[0];
-        pcmBuffer = null;
+        byte[] pcmBytes = new byte[0];
+        if (pcmBuffer != null) {
+            try {
+                pcmBytes = pcmBuffer.toByteArray();
+            } catch (Exception ignored) {
+            }
+            pcmBuffer = null;
+        }
 
         if (pcmBytes.length == 0) {
             lastRecordingWav = new byte[0];
@@ -119,8 +139,12 @@ public class AudioCapture {
             }
 
             int read = line.read(buffer, 0, buffer.length);
-            if (read > 0 && pcmBuffer != null) {
-                pcmBuffer.write(buffer, 0, read);
+            if (read > 0) {
+                synchronized (this) {
+                    if (pcmBuffer != null) {
+                        pcmBuffer.write(buffer, 0, read);
+                    }
+                }
             }
         }
     }

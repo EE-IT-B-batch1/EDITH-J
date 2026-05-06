@@ -98,7 +98,7 @@ export default function App() {
     return (
       <div className="boot-screen">
         <div className="boot-logo">E·D·I·T·H</div>
-        <div className="boot-sub">Extended Digital Intelligence & Threat Handler</div>
+        <div className="boot-sub">Enhanced Desktop Intelligent Task Helper</div>
         <div className="boot-log">
           {bootLines.map((l, i) => <div key={i} className="boot-line">{l}</div>)}
         </div>

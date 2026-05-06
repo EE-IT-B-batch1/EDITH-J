@@ -56,7 +56,7 @@ public class SpeechRecognizer {
     }
 
     public RecognitionResult stopListeningAndRecognize() {
-        byte[] wavAudio = audioCapture.stopRecording();
+        byte[] wavAudio = audioCapture != null ? audioCapture.stopRecording() : new byte[0];
 
         String transcript;
         try {
