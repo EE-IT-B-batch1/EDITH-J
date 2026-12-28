@@ -9,6 +9,7 @@ import java.time.Duration;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.fail;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -20,10 +21,7 @@ class GroqConnectivityProbeTest {
     @Test
     void javaHttpClient_canReachGroqModelsEndpoint() {
         String apiKey = System.getenv("GROQ_API_KEY");
-        if (apiKey == null || apiKey.isBlank()) {
-            fail("GROQ_API_KEY is missing or blank");
-            return;
-        }
+        assumeTrue(apiKey != null && !apiKey.isBlank(), "Skipping live Groq connectivity probe: GROQ_API_KEY is missing or blank");
 
         HttpClient client = HttpClient.newBuilder()
                 .connectTimeout(Duration.ofSeconds(10))

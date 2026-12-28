@@ -43,7 +43,7 @@ class ConfigLoadingTest {
         assertEquals("test-key", modelConfig.apiKey());
         assertEquals("https://api.groq.com/openai/v1", modelConfig.baseUrl());
         assertEquals("custom-model", modelConfig.model());
-        assertEquals(Duration.ofSeconds(30), modelConfig.requestTimeout());
+        assertEquals(Duration.ofSeconds(15), modelConfig.requestTimeout());
         assertEquals(2.0d, modelConfig.temperature());
     }
 

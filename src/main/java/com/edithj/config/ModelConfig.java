@@ -33,7 +33,9 @@ public final class ModelConfig {
         String baseUrl = AppConfig.resolve(envConfig, properties, "groq.base-url", DEFAULT_BASE_URL);
         String model = AppConfig.resolve(envConfig, properties, "groq.model", DEFAULT_MODEL);
 
-        long timeoutSeconds = parseLong(AppConfig.resolve(envConfig, properties, "groq.timeout-seconds", "30"), DEFAULT_TIMEOUT.getSeconds());
+        long timeoutSeconds = parseLong(
+                AppConfig.resolve(envConfig, properties, "groq.timeout-seconds", String.valueOf(DEFAULT_TIMEOUT.getSeconds())),
+                DEFAULT_TIMEOUT.getSeconds());
         double temperature = parseDouble(AppConfig.resolve(envConfig, properties, "groq.temperature", "0.2"), 0.2d);
 
         return new ModelConfig(apiKey, baseUrl, model, Duration.ofSeconds(timeoutSeconds), temperature);
