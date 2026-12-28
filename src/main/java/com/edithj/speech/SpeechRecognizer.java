@@ -19,6 +19,10 @@ public class SpeechRecognizer {
         default boolean isAvailable() {
             return true;
         }
+
+        default String unavailableReason() {
+            return "Speech recognition is unavailable";
+        }
     }
 
     public record RecognitionResult(String transcript, byte[] wavAudio, boolean usedTypedFallback) {
@@ -50,7 +54,7 @@ public class SpeechRecognizer {
                     "Voice capture startup failed because the speech engine is unavailable.",
                     Instant.now(),
                     Map.of("available", String.valueOf(isAvailable()))));
-            throw new IllegalStateException("Speech recognition is unavailable");
+            throw new IllegalStateException(unavailableReason());
         }
         audioCapture.startRecording();
     }
@@ -103,6 +107,17 @@ public class SpeechRecognizer {
 
     public boolean isListening() {
         return audioCapture != null && audioCapture.isRecording();
+    }
+
+    public String unavailableReason() {
+        if (transcriptionEngine == null) {
+            return "Speech recognition is unavailable";
+        }
+
+        String reason = transcriptionEngine.unavailableReason();
+        return reason == null || reason.isBlank()
+                ? "Speech recognition is unavailable"
+                : reason.trim();
     }
 
     private String transcribe(byte[] wavAudio) {

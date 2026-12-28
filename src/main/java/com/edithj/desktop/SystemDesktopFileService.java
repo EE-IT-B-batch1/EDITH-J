@@ -1,7 +1,6 @@
 package com.edithj.desktop;
 
 import java.io.IOException;
-import java.nio.file.FileSystemLoopException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -107,10 +106,9 @@ public class SystemDesktopFileService implements DesktopFileService {
                             scored.add(new ScoredPath(path, score(fileName, normalizedQuery, tokens)));
                         });
                 visited = seen.size();
-            } catch (FileSystemLoopException ignored) {
-                // Skip recursive loops.
-            } catch (IOException ignored) {
-                // Best-effort scan.
+            } catch (IOException | RuntimeException ignored) {
+                // Some file systems throw unchecked access errors while traversing.
+                // Keep discovery best-effort instead of failing the whole command.
             }
         }
         return visited;

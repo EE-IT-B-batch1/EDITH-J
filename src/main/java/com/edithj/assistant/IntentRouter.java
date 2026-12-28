@@ -150,7 +150,8 @@ public class IntentRouter {
                 "help", "capabilities", "what can you do", "system info", "device info", "memory status",
                 "search web", "google", "browse", "open website", "open site", "good morning", "daily briefing",
                 "show clipboard", "read clipboard", "save clipboard as note", "copy ", "draft email", "write email", "compose email",
-                "find file", "open file", "open downloads", "recent files", "add task", "todo add", "list tasks", "show tasks",
+                "find file", "open file", "open downloads", "recent files", "list apps", "show apps", "installed apps",
+                "add task", "todo add", "list tasks", "show tasks",
                 "done task", "remove task", "delete task", "start focus", "focus status", "end focus", "block site", "unblock site",
                 "blocked sites", "start work mode", "shutdown work mode", "work mode", "action log", "confirm open", "what did you do");
     }
@@ -185,7 +186,7 @@ public class IntentRouter {
             case FILE_SEARCH ->
                 stripLeadingKeywordIgnoreCase(input, "find file", "find", "search for", "search", "locate", "look for", "look up");
             case DESKTOP_TOOLS ->
-                stripLeadingKeywordIgnoreCase(input, "help", "search web", "google", "browse", "open website", "open site", "system info", "device info", "memory status");
+                stripLeadingKeywordIgnoreCase(input, "help", "search web", "google", "browse", "open website", "open site", "system info", "device info", "memory status", "list apps", "show apps", "installed apps");
             case DESKTOP_AUTOMATION ->
                 input;
             case ASK_WORLD, ASK_WORLD_RISK, ASK_WORLD_MARKETS, ASK_LOCAL_KB, ASK_WEB, GENERAL_CHAT, FALLBACK_CHAT ->

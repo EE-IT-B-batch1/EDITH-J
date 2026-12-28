@@ -2,8 +2,11 @@ package com.edithj.launcher;
 
 import java.io.File;
 import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.stream.Stream;
 
 /**
  * Windows-specific app launcher using ProcessBuilder and common Windows app
@@ -31,6 +34,9 @@ public class WindowsLauncher {
         APPS.put("weather", "ms-weather:");
         APPS.put("mail", "outlook.exe");
         APPS.put("calendar", "outlookcal.exe");
+        APPS.put("word", "winword.exe");
+        APPS.put("microsoft word", "winword.exe");
+        APPS.put("ms word", "winword.exe");
 
         // Browser shortcuts
         APPS.put("chrome", "chrome.exe");
@@ -65,7 +71,23 @@ public class WindowsLauncher {
             // Check if it's a known app
             String exe = APPS.get(normalized);
             if (exe != null) {
-                return tryLaunch(exe);
+                if (tryLaunch(exe)) {
+                    return true;
+                }
+
+                String discoveredExecutable = findExecutableByBinaryName(exe);
+                if (discoveredExecutable != null) {
+                    return tryLaunch(discoveredExecutable);
+                }
+
+                if (!exe.equalsIgnoreCase(normalized)) {
+                    discoveredExecutable = findExecutableByBinaryName(normalized.endsWith(".exe") ? normalized : normalized + ".exe");
+                    if (discoveredExecutable != null) {
+                        return tryLaunch(discoveredExecutable);
+                    }
+                }
+
+                return false;
             }
 
             // Try direct executable name
@@ -130,6 +152,10 @@ public class WindowsLauncher {
      * notepad.exe) - Registry URLs (ms-settings:, ms-clock:) - Full paths
      */
     private boolean tryLaunch(String executable) throws IOException {
+        if (shouldOpenAsPath(executable)) {
+            return tryLaunchPath(executable);
+        }
+
         if (executable.startsWith("ms-")) {
             // Handle registry (ms-settings:, ms-clock:, etc.)
             try {
@@ -143,6 +169,29 @@ public class WindowsLauncher {
 
         try {
             ProcessBuilder pb = new ProcessBuilder(executable);
+            pb.start();
+            return true;
+        } catch (IOException exception) {
+            return false;
+        }
+    }
+
+    private boolean shouldOpenAsPath(String executable) {
+        if (executable == null || executable.isBlank()) {
+            return false;
+        }
+
+        String normalized = executable.trim().toLowerCase();
+        if (normalized.endsWith(".lnk") || normalized.endsWith(".url")) {
+            return true;
+        }
+
+        return new File(executable).exists() || normalized.contains("\\") || normalized.contains("/");
+    }
+
+    private boolean tryLaunchPath(String executable) {
+        try {
+            ProcessBuilder pb = new ProcessBuilder("cmd", "/c", "start", "", executable);
             pb.start();
             return true;
         } catch (IOException exception) {
@@ -180,6 +229,91 @@ public class WindowsLauncher {
             }
         }
 
+        return null;
+    }
+
+    private String findExecutableByBinaryName(String binaryName) {
+        if (binaryName == null || binaryName.isBlank()) {
+            return null;
+        }
+
+        String targetName = binaryName.toLowerCase().trim();
+
+        // 1. Fast path: Check Windows App Paths Registry
+        String regPath = lookupAppPathRegistry(targetName);
+        if (regPath != null && new File(regPath).exists()) {
+            return regPath;
+        }
+
+        // 2. Fallback: Safe file walk ignoring AccessDeniedExceptions
+        for (String basePath : COMMON_PATHS) {
+            if (basePath == null || basePath.isBlank()) {
+                continue;
+            }
+
+            File root = new File(basePath);
+            if (!root.exists()) {
+                continue;
+            }
+
+            try {
+                final String[] foundPath = new String[1];
+                Files.walkFileTree(root.toPath(), java.util.EnumSet.noneOf(java.nio.file.FileVisitOption.class), 4, new java.nio.file.SimpleFileVisitor<Path>() {
+                    @Override
+                    public java.nio.file.FileVisitResult visitFile(Path file, java.nio.file.attribute.BasicFileAttributes attrs) {
+                        if (file.getFileName().toString().equalsIgnoreCase(targetName)) {
+                            foundPath[0] = file.toAbsolutePath().toString();
+                            return java.nio.file.FileVisitResult.TERMINATE;
+                        }
+                        return java.nio.file.FileVisitResult.CONTINUE;
+                    }
+
+                    @Override
+                    public java.nio.file.FileVisitResult visitFileFailed(Path file, IOException exc) {
+                        // Skip folders like WindowsApps without aborting the entire search
+                        return java.nio.file.FileVisitResult.CONTINUE;
+                    }
+                });
+                
+                if (foundPath[0] != null) {
+                    return foundPath[0];
+                }
+            } catch (IOException | RuntimeException ignored) {
+                // Best-effort search only.
+            }
+        }
+
+        return null;
+    }
+
+    private String lookupAppPathRegistry(String exeName) {
+        String[] keys = {
+            "HKLM\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\App Paths\\" + exeName,
+            "HKCU\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\App Paths\\" + exeName
+        };
+
+        for (String key : keys) {
+            try {
+                ProcessBuilder pb = new ProcessBuilder("reg", "query", key, "/ve");
+                Process p = pb.start();
+                try (java.io.BufferedReader reader = new java.io.BufferedReader(new java.io.InputStreamReader(p.getInputStream()))) {
+                    String line;
+                    while ((line = reader.readLine()) != null) {
+                        if (line.contains("REG_SZ")) {
+                            String[] parts = line.split("REG_SZ");
+                            if (parts.length > 1) {
+                                String path = parts[1].trim();
+                                if (path.startsWith("\"") && path.endsWith("\"")) {
+                                    path = path.substring(1, path.length() - 1);
+                                }
+                                return path;
+                            }
+                        }
+                    }
+                }
+            } catch (Exception ignored) {
+            }
+        }
         return null;
     }
 }

@@ -29,7 +29,6 @@ class AssistantServiceTest {
 
     @BeforeEach
     @AfterEach
-    @SuppressWarnings("unused")
     void clearPersistedAssistantState() {
         PreferencesService.instance().clearPendingApproval();
         PreferencesService.instance().clearActivePlan();

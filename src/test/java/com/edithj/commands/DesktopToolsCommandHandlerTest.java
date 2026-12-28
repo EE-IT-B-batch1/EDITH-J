@@ -8,18 +8,19 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import org.junit.jupiter.api.Test;
 
 import com.edithj.assistant.AssistantTelemetry;
+import com.edithj.config.PreferencesService;
 import com.edithj.desktop.FakeClipboardService;
 import com.edithj.desktop.FakeDesktopFileService;
 import com.edithj.desktop.session.FocusSessionState;
 import com.edithj.desktop.session.InMemoryFocusSessionState;
 import com.edithj.desktop.session.InMemoryTaskSessionState;
 import com.edithj.desktop.session.TaskSessionState;
+import com.edithj.launcher.AppCatalogService;
 import com.edithj.launcher.FakeLauncher;
 import com.edithj.notes.InMemoryNoteRepository;
 import com.edithj.notes.NoteService;
 import com.edithj.reminders.InMemoryReminderRepository;
 import com.edithj.reminders.ReminderService;
-import com.edithj.config.PreferencesService;
 
 // IDE sync trigger
 class DesktopToolsCommandHandlerTest {
@@ -259,6 +260,37 @@ class DesktopToolsCommandHandlerTest {
         assertTrue(statusResponse.contains("Local KB empty hits: 0"));
     }
 
+    @Test
+    void handle_listApps_usesCatalogResults() {
+        AppCatalogService catalogService = new AppCatalogService() {
+            @Override
+            public List<AppCatalogEntry> discoverApps(int limit) {
+                return List.of(
+                        new AppCatalogEntry("Word", "winword.exe", "alias"),
+                        new AppCatalogEntry("Notepad", "notepad.exe", "alias"));
+            }
+        };
+
+        DesktopToolsCommandHandler handler = new DesktopToolsCommandHandler(
+                new FakeLauncher(),
+                catalogService,
+                new FakeClipboardService(),
+                new FakeDesktopFileService(),
+                new NoteService(new InMemoryNoteRepository()),
+                new ReminderService(new InMemoryReminderRepository()),
+                new InMemoryTaskSessionState(),
+                new InMemoryFocusSessionState(),
+                false,
+                true,
+                true);
+
+        String response = handler.handle(context("list apps"));
+
+        assertTrue(response.contains("Available apps I can open"));
+        assertTrue(response.contains("Word -> winword.exe"));
+        assertTrue(response.contains("Notepad -> notepad.exe"));
+    }
+
     private DesktopToolsCommandHandler newHandler(
             FakeLauncher fakeLauncher,
             boolean smokeLaunchersEnabled,
@@ -278,7 +310,7 @@ class DesktopToolsCommandHandlerTest {
         ReminderService reminderService = new ReminderService(new InMemoryReminderRepository());
         TaskSessionState taskSessionState = new InMemoryTaskSessionState();
         FocusSessionState focusSessionState = new InMemoryFocusSessionState();
-        return new DesktopToolsCommandHandler(fakeLauncher, clipboard, fileService, noteService, reminderService,
+        return new DesktopToolsCommandHandler(fakeLauncher, new AppCatalogService(), clipboard, fileService, noteService, reminderService,
                 taskSessionState, focusSessionState, smokeLaunchersEnabled, fileOpenEnabled, clipboardWriteEnabled);
     }
 }

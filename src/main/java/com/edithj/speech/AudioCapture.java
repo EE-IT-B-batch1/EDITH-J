@@ -81,23 +81,46 @@ public class AudioCapture {
             return lastRecordingWav.clone();
         }
 
+        // Signal the capture loop to stop
         recording = false;
 
+        // Stop the line to unblock any pending line.read() in the capture loop.
+        // Do NOT close it yet — draining happens in the capture thread.
         TargetDataLine line = microphone;
         if (line != null) {
             try {
                 line.stop();
-                line.close();
             } catch (Exception ignored) {
             }
         }
 
+        // Wait for the capture thread to fully exit (extended timeout to avoid
+        // cutting off audio on slow/busy systems)
         Thread thread = captureThread;
         if (thread != null) {
             try {
-                thread.join(300);
+                thread.join(2000);
             } catch (InterruptedException interruptedException) {
                 Thread.currentThread().interrupt();
+            }
+        }
+
+        // Now drain any remaining buffered samples from the line before closing
+        if (line != null) {
+            try {
+                byte[] tail = new byte[BUFFER_SIZE];
+                int tailRead;
+                while ((tailRead = line.read(tail, 0, tail.length)) > 0) {
+                    if (pcmBuffer != null) {
+                        pcmBuffer.write(tail, 0, tailRead);
+                    }
+                }
+            } catch (Exception ignored) {
+            }
+            try {
+                line.flush();
+                line.close();
+            } catch (Exception ignored) {
             }
         }
 
@@ -172,19 +195,40 @@ public class AudioCapture {
             return null;
         }
 
-        String expectedName = preferredInputDeviceName.trim();
-        for (Mixer.Info mixerInfo : AudioSystem.getMixerInfo()) {
-            if (!mixerInfo.getName().equalsIgnoreCase(expectedName)) {
-                continue;
-            }
+        Mixer.Info[] allMixers = AudioSystem.getMixerInfo();
+        String expectedLower = preferredInputDeviceName.trim().toLowerCase(java.util.Locale.ROOT);
 
-            Mixer mixer = AudioSystem.getMixer(mixerInfo);
-            if (!mixer.isLineSupported(info)) {
-                continue;
+        // Pass 1: exact case-insensitive match
+        for (Mixer.Info mixerInfo : allMixers) {
+            if (mixerInfo.getName().trim().equalsIgnoreCase(preferredInputDeviceName.trim())) {
+                Mixer mixer = AudioSystem.getMixer(mixerInfo);
+                if (mixer.isLineSupported(info)) {
+                    return (TargetDataLine) mixer.getLine(info);
+                }
             }
-
-            return (TargetDataLine) mixer.getLine(info);
         }
+
+        // Pass 2: substring match in either direction (handles WMME 32-char name truncation on Windows)
+        for (Mixer.Info mixerInfo : allMixers) {
+            String mixerLower = mixerInfo.getName().trim().toLowerCase(java.util.Locale.ROOT);
+            if (mixerLower.contains(expectedLower) || expectedLower.contains(mixerLower)) {
+                Mixer mixer = AudioSystem.getMixer(mixerInfo);
+                if (mixer.isLineSupported(info)) {
+                    return (TargetDataLine) mixer.getLine(info);
+                }
+            }
+        }
+
+        // Log available input mixer names to assist with configuration diagnostics
+        StringBuilder available = new StringBuilder();
+        for (Mixer.Info m : allMixers) {
+            if (AudioSystem.getMixer(m).isLineSupported(info)) {
+                available.append("[").append(m.getName()).append("] ");
+            }
+        }
+        java.util.logging.Logger.getLogger(AudioCapture.class.getName()).warning(
+                "Preferred mic '" + preferredInputDeviceName + "' not matched. Falling back to system default. "
+                        + "Available input mixers: " + available.toString().trim());
         return null;
     }
 }

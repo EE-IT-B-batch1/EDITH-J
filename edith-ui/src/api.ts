@@ -94,6 +94,6 @@ export const updateSettings = (patch: Partial<Settings>) =>
   req<{ success: boolean }>('/settings', { method: 'PUT', body: JSON.stringify(patch) });
 
 // Voice
-export const getVoiceStatus = () => req<{ available: boolean; listening: boolean }>('/voice/status');
+export const getVoiceStatus = () => req<{ available: boolean; listening: boolean; reason: string }>('/voice/status');
 export const startVoice = () => req<{ success: boolean; status: string }>('/voice/start', { method: 'POST' });
 export const stopVoice = () => req<{ transcript: string; response: AssistantResponse }>('/voice/stop', { method: 'POST' });

@@ -6,6 +6,7 @@ import java.util.List;
 import com.edithj.assistant.IntentType;
 import com.edithj.desktop.DesktopFileService;
 import com.edithj.desktop.SystemDesktopFileService;
+import com.edithj.launcher.AppCatalogService;
 import com.edithj.launcher.AppLauncherService;
 import com.edithj.launcher.AppNameResolver;
 
@@ -13,23 +14,29 @@ public class LauncherCommandHandler implements CommandHandler {
 
     private final AppLauncherService launcherService;
     private final AppNameResolver appNameResolver;
+    private final AppCatalogService appCatalogService;
     private final DesktopFileService desktopFileService;
 
     public LauncherCommandHandler() {
-        this(new AppLauncherService(), new AppNameResolver(), new SystemDesktopFileService());
+        this(new AppLauncherService(), new AppNameResolver(), new AppCatalogService(), new SystemDesktopFileService());
     }
 
     public LauncherCommandHandler(AppLauncherService launcherService) {
-        this(launcherService, new AppNameResolver(), new SystemDesktopFileService());
+        this(launcherService, new AppNameResolver(), new AppCatalogService(), new SystemDesktopFileService());
     }
 
     public LauncherCommandHandler(AppLauncherService launcherService, AppNameResolver appNameResolver) {
-        this(launcherService, appNameResolver, new SystemDesktopFileService());
+        this(launcherService, appNameResolver, new AppCatalogService(), new SystemDesktopFileService());
     }
 
-    LauncherCommandHandler(AppLauncherService launcherService, AppNameResolver appNameResolver, DesktopFileService desktopFileService) {
+    public LauncherCommandHandler(AppLauncherService launcherService, AppNameResolver appNameResolver, DesktopFileService desktopFileService) {
+        this(launcherService, appNameResolver, new AppCatalogService(), desktopFileService);
+    }
+
+    LauncherCommandHandler(AppLauncherService launcherService, AppNameResolver appNameResolver, AppCatalogService appCatalogService, DesktopFileService desktopFileService) {
         this.launcherService = launcherService;
         this.appNameResolver = appNameResolver;
+        this.appCatalogService = appCatalogService;
         this.desktopFileService = desktopFileService;
     }
 
@@ -57,12 +64,17 @@ public class LauncherCommandHandler implements CommandHandler {
             if (!resolvedApp.isBlank()) {
                 lookupName = resolvedApp;
             }
+
+            var catalogEntry = appCatalogService.resolve(lookupName);
+            if (catalogEntry.isPresent()) {
+                lookupName = catalogEntry.get().launchTarget();
+            }
         }
 
         try {
             String launchResult = launcherService.launchApp(lookupName);
             if (!isLikelyUrl(lookupName) && isLaunchFailure(launchResult)) {
-                return attemptFileFallback(appName, launchResult);
+                return attemptFileFallbackSafely(appName, launchResult);
             }
             return launchResult;
         } catch (Exception exception) {
@@ -74,6 +86,11 @@ public class LauncherCommandHandler implements CommandHandler {
         String appName = payload;
         if (appName.startsWith("app ")) {
             appName = appName.substring(4).trim();
+        }
+        // When intent routing occasionally classifies "open file <name>" as APP_LAUNCH,
+        // strip the file token so alias/file matching uses only the target name.
+        if (appName.startsWith("file ")) {
+            appName = appName.substring(5).trim();
         }
         return appName;
     }
@@ -100,6 +117,16 @@ public class LauncherCommandHandler implements CommandHandler {
 
         String normalized = result.trim().toLowerCase();
         return normalized.startsWith("could not") || normalized.startsWith("error");
+    }
+
+    private String attemptFileFallbackSafely(String originalQuery, String launchFailureMessage) {
+        try {
+            return attemptFileFallback(originalQuery, launchFailureMessage);
+        } catch (RuntimeException exception) {
+            return launchFailureMessage
+                    + " I could not complete file search right now. "
+                    + "Try again or specify a closer filename/alias.";
+        }
     }
 
     private String attemptFileFallback(String originalQuery, String launchFailureMessage) {

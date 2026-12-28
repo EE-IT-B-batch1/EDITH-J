@@ -1,6 +1,7 @@
 package com.edithj.api;
 
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -299,10 +300,30 @@ public final class EdithApiServer {
 
         // ── Voice Input ───────────────────────────────────────────────────────
         app.get("/api/voice/status", ctx -> {
+            boolean available = assistantService.isVoiceAvailable();
             ctx.json(Map.of(
-                    "available", assistantService.isVoiceAvailable(),
-                    "listening", assistantService.isListening()
+                    "available", available,
+                    "listening", assistantService.isListening(),
+                    "reason", available ? "" : assistantService.voiceUnavailableReason()
             ));
+        });
+
+        app.get("/api/voice/debug", ctx -> {
+            List<Map<String, String>> mixers = new ArrayList<>();
+            javax.sound.sampled.DataLine.Info targetInfo = new javax.sound.sampled.DataLine.Info(
+                    javax.sound.sampled.TargetDataLine.class,
+                    new javax.sound.sampled.AudioFormat(16000.0f, 16, 1, true, false)
+            );
+            for (javax.sound.sampled.Mixer.Info info : javax.sound.sampled.AudioSystem.getMixerInfo()) {
+                boolean supportsMic = javax.sound.sampled.AudioSystem.getMixer(info).isLineSupported(targetInfo);
+                mixers.add(Map.of(
+                        "name", info.getName(),
+                        "description", info.getDescription(),
+                        "vendor", info.getVendor(),
+                        "supportsMic", String.valueOf(supportsMic)
+                ));
+            }
+            ctx.json(Map.of("mixers", mixers));
         });
 
         app.post("/api/voice/start", ctx -> {

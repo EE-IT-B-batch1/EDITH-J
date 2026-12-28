@@ -146,6 +146,10 @@ public class AssistantService {
         return speechService.isListening();
     }
 
+    public String voiceUnavailableReason() {
+        return speechService.unavailableReason();
+    }
+
     public void clearConversationState() {
         fallbackChatService.clearConversationMemory();
         pendingApproval = null;
@@ -717,8 +721,8 @@ public class AssistantService {
         String lower = response.answer().toLowerCase(Locale.ROOT);
         return !(lower.contains("i need")
                 || lower.contains("what would you like")
-                || lower.contains("didn’t catch")
                 || lower.contains("didn't catch")
+                || lower.contains("didn't understand")
                 || lower.contains("please provide")
                 || lower.contains("try:")
                 || lower.contains("i can draft")

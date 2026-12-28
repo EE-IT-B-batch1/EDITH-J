@@ -75,6 +75,7 @@ public final class VoskSpeechEngine implements SpeechRecognizer.TranscriptionEng
         return available;
     }
 
+    @Override
     public String unavailableReason() {
         if (!available) {
             if (!unavailableReason.isBlank()) {

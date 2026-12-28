@@ -9,9 +9,9 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicLong;
 
+import com.edithj.integration.llm.LlmClient;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.edithj.integration.llm.LlmClient;
 
 /**
  * Two-stage classifier for EDITH intents: rule-based first, then optional
@@ -111,10 +111,7 @@ public class IntentClassifier {
 
             onlineNlpRetryAfterMillis.set(0L);
             return new LlmRefinement(intent, List.copyOf(targets), confidence);
-        } catch (IOException exception) {
-            onlineNlpRetryAfterMillis.set(now + ONLINE_NLP_FAILURE_COOLDOWN_MILLIS);
-            return null;
-        } catch (RuntimeException exception) {
+        } catch (IOException | RuntimeException exception) {
             onlineNlpRetryAfterMillis.set(now + ONLINE_NLP_FAILURE_COOLDOWN_MILLIS);
             return null;
         }

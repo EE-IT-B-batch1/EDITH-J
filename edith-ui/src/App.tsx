@@ -157,11 +157,35 @@ function ChatView({ messages, setMessages }: { messages: ChatMessage[], setMessa
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
   const [listening, setListening] = useState(false);
+  const [voiceAvailable, setVoiceAvailable] = useState(true);
+  const [voiceUnavailableReason, setVoiceUnavailableReason] = useState('');
   const [status, setStatus] = useState('');
   const bottomRef = useRef<HTMLDivElement>(null);
   const activePlanMessage = [...messages].reverse().find(message => message.role !== 'user' && message.taskPlan && !isPlanComplete(message));
 
   useEffect(() => { bottomRef.current?.scrollIntoView({ behavior: 'smooth' }); }, [messages]);
+
+  useEffect(() => {
+    let mounted = true;
+    api.getVoiceStatus()
+      .then(state => {
+        if (!mounted) return;
+        setVoiceAvailable(state.available);
+        setListening(state.listening);
+        setVoiceUnavailableReason(state.reason || '');
+        if (!state.available) {
+          setStatus(state.reason || 'Voice input is unavailable. Check speech model and microphone settings.');
+        }
+      })
+      .catch(() => {
+        if (!mounted) return;
+        setVoiceAvailable(false);
+        setVoiceUnavailableReason('Unable to query voice status from backend.');
+      });
+    return () => {
+      mounted = false;
+    };
+  }, []);
 
   const submitMessage = useCallback(async (rawText: string) => {
     const text = rawText.trim();
@@ -205,15 +229,28 @@ function ChatView({ messages, setMessages }: { messages: ChatMessage[], setMessa
       setLoading(true);
       try {
         const res = await api.stopVoice();
-        if (res.transcript) {
+        const transcript = (res.transcript || '').trim();
+        if (transcript) {
           setMessages(prev => [...prev, {
             id: `${Date.now()}-voice-user`,
             role: 'user',
-            content: res.transcript,
+            content: transcript,
             timestamp: new Date().toISOString(),
             source: 'User',
             success: true,
           }]);
+        }
+
+        if (!transcript) {
+          setMessages(prev => [...prev, {
+            id: `${Date.now()}-voice-empty`,
+            role: 'edith',
+            content: 'I could not hear a clear command. Please try again and speak a little closer to the microphone.',
+            timestamp: new Date().toISOString(),
+            source: 'System',
+            success: false,
+          }]);
+        } else if (res.response && (res.response.answer || '').trim()) {
           setMessages(prev => [...prev, toAssistantMessage(res.response)]);
         }
       } catch (e: unknown) {
@@ -229,6 +266,18 @@ function ChatView({ messages, setMessages }: { messages: ChatMessage[], setMessa
         setLoading(false);
       }
     } else {
+      if (!voiceAvailable) {
+        const reason = voiceUnavailableReason || 'Voice input is unavailable right now.';
+        setMessages(prev => [...prev, {
+          id: `${Date.now()}-voice-unavailable`,
+          role: 'edith',
+          content: `Voice Error: ${reason}`,
+          timestamp: new Date().toISOString(),
+          source: 'System',
+          success: false,
+        }]);
+        return;
+      }
       try {
         await api.startVoice();
         setListening(true);
@@ -293,7 +342,7 @@ function ChatView({ messages, setMessages }: { messages: ChatMessage[], setMessa
 
       <div className="quick-actions">
         {QUICK.map(q => (
-          <button key={q} className="quick-btn" onClick={() => { setInput(q); }}>
+          <button key={q} className="quick-btn" onClick={() => submitMessage(q)}>
             {q}
           </button>
         ))}
@@ -398,11 +447,12 @@ function ChatView({ messages, setMessages }: { messages: ChatMessage[], setMessa
         <div ref={bottomRef} />
       </div>
 
-      <div className="chat-input-bar">
+      <div className={`chat-input-bar ${listening ? 'listening-mode' : ''}`}>
         <div className="input-accent" />
         <button
           className={`mic-btn${listening ? ' active' : ''}`}
           onClick={toggleVoice}
+          disabled={loading || (!listening && !voiceAvailable)}
           title={listening ? "Stop listening" : "Start voice command"}
         >
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
@@ -412,14 +462,28 @@ function ChatView({ messages, setMessages }: { messages: ChatMessage[], setMessa
             <line x1="8" y1="23" x2="16" y2="23" />
           </svg>
         </button>
-        <input
-          className="chat-input"
-          value={input}
-          onChange={e => setInput(e.target.value)}
-          onKeyDown={e => e.key === 'Enter' && !e.shiftKey && send()}
-          placeholder={listening ? "Listening..." : "Awaiting command..."}
-          disabled={listening}
-        />
+        {listening ? (
+          <div className="voice-visualizer-container">
+            <div className="voice-bars">
+              <span className="v-bar"></span>
+              <span className="v-bar"></span>
+              <span className="v-bar"></span>
+              <span className="v-bar"></span>
+              <span className="v-bar"></span>
+            </div>
+            <span className="voice-status-text">EDITH IS LISTENING...</span>
+          </div>
+        ) : (
+          <input
+            className="chat-input"
+            value={input}
+            onChange={e => setInput(e.target.value)}
+            onKeyDown={e => e.key === 'Enter' && !e.shiftKey && send()}
+            placeholder="Awaiting command... (Enter to send)"
+            disabled={listening}
+            aria-label="Chat input"
+          />
+        )}
         <button
           className="send-btn"
           onClick={send}
@@ -594,8 +658,20 @@ function RemindersView() {
 
       <div className="create-panel">
         <div className="create-row">
-          <input className="field-input" placeholder="Reminder text..." value={text} onChange={e => setText(e.target.value)} />
-          <input className="field-input" placeholder="Due time (e.g. in 30 minutes, tomorrow 9am)" value={dueHint} onChange={e => setDue(e.target.value)} />
+          <input
+            className="field-input"
+            placeholder="Reminder text..."
+            value={text}
+            onChange={e => setText(e.target.value)}
+            onKeyDown={e => e.key === 'Enter' && !e.shiftKey && dueHint.trim() && handleCreate()}
+          />
+          <input
+            className="field-input"
+            placeholder="Due time (e.g. in 30 minutes, tomorrow 9am)"
+            value={dueHint}
+            onChange={e => setDue(e.target.value)}
+            onKeyDown={e => e.key === 'Enter' && !e.shiftKey && text.trim() && handleCreate()}
+          />
           <button className="action-btn primary" onClick={handleCreate}>+ Add</button>
         </div>
       </div>
@@ -638,6 +714,20 @@ function DesktopView() {
     api.getTelemetry().then(setTelemetry).catch(() => {});
   }, []);
 
+  const handleRefreshAll = async () => {
+    try {
+      const [clip, recentFiles, tele] = await Promise.all([
+        api.getClipboard(),
+        api.getRecentFiles(),
+        api.getTelemetry(),
+      ]);
+      setClipboard(clip.text);
+      setFiles(recentFiles);
+      setTelemetry(tele);
+      msg('All data refreshed.');
+    } catch (e: unknown) { setError((e as Error).message); }
+  };
+
   const handleReadClipboard = async () => {
     try { const r = await api.getClipboard(); setClipboard(r.text); msg('Clipboard read.'); }
     catch (e: unknown) { setError((e as Error).message); }
@@ -659,7 +749,10 @@ function DesktopView() {
 
   return (
     <div className="view desktop-view">
-      <div className="view-header"><h1>DESKTOP TOOLS</h1></div>
+      <div className="view-header">
+        <h1>DESKTOP TOOLS</h1>
+        <button className="header-btn" onClick={handleRefreshAll} title="Refresh all data">↻ REFRESH ALL</button>
+      </div>
 
       {error  && <div className="error-bar">{error} <button onClick={() => setError('')}>✕</button></div>}
       {status && <div className="status-bar">{status}</div>}
@@ -674,7 +767,13 @@ function DesktopView() {
             <button className="action-btn small" onClick={handleReadClipboard} title="Refresh clipboard">↻ Refresh</button>
           </div>
           <div className="clipboard-write">
-            <input className="field-input" placeholder="Write to clipboard..." value={clipboardWrite} onChange={e => setClipboardWrite(e.target.value)} />
+            <input
+              className="field-input"
+              placeholder="Write to clipboard..."
+              value={clipboardWrite}
+              onChange={e => setClipboardWrite(e.target.value)}
+              onKeyDown={e => e.key === 'Enter' && clipboardWrite.trim() && handleWriteClipboard()}
+            />
             <button className="action-btn primary small" onClick={handleWriteClipboard} title="Write to clipboard">Copy</button>
           </div>
         </div>
@@ -684,13 +783,18 @@ function DesktopView() {
           <h2 className="tool-title">📁 RECENT FILES</h2>
           {files.length === 0 && <div className="empty-state small">No recent files found.</div>}
           <ul className="file-list">
-            {files.slice(0, 12).map((f, i) => (
-              <li key={i} className="file-item" title={f}>
-                <span className="file-icon">📄</span>
-                <span className="file-name">{f.split(/[/\\]/).pop()}</span>
-                <span className="file-dir">{f.split(/[/\\]/).slice(0, -1).join('/').substring(0, 40)}...</span>
-              </li>
-            ))}
+            {files.slice(0, 12).map((f, i) => {
+              const parts = f.split(/[/\\]/);
+              const name = parts.pop() ?? f;
+              const dir = parts.join('/').substring(0, 45);
+              return (
+                <li key={i} className="file-item" title={f}>
+                  <span className="file-icon">📄</span>
+                  <span className="file-name">{name}</span>
+                  {dir && <span className="file-dir">{dir.length > 40 ? dir.substring(0, 40) + '…' : dir}</span>}
+                </li>
+              );
+            })}
           </ul>
         </div>
 

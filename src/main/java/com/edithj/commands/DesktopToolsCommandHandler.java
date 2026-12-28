@@ -30,6 +30,7 @@ import com.edithj.desktop.session.InMemoryFocusSessionState;
 import com.edithj.desktop.session.InMemoryTaskSessionState;
 import com.edithj.desktop.session.TaskItem;
 import com.edithj.desktop.session.TaskSessionState;
+import com.edithj.launcher.AppCatalogService;
 import com.edithj.launcher.AppLauncherService;
 import com.edithj.notes.Note;
 import com.edithj.notes.NoteService;
@@ -50,6 +51,7 @@ public class DesktopToolsCommandHandler implements CommandHandler {
     private static volatile String pendingUrlForConfirmation;
 
     private final AppLauncherService launcherService;
+    private final AppCatalogService appCatalogService;
     private final ClipboardService clipboardService;
     private final DesktopFileService desktopFileService;
     private final NoteService noteService;
@@ -64,6 +66,7 @@ public class DesktopToolsCommandHandler implements CommandHandler {
     public DesktopToolsCommandHandler() {
         this(AppConfig.load(),
                 new AppLauncherService(),
+                new AppCatalogService(),
                 new SystemClipboardService(),
                 new SystemDesktopFileService(),
                 new NoteService(RepositoryFactory.createNoteRepository()),
@@ -75,6 +78,7 @@ public class DesktopToolsCommandHandler implements CommandHandler {
     public DesktopToolsCommandHandler(AppLauncherService launcherService) {
         this(AppConfig.load(),
                 launcherService,
+                new AppCatalogService(),
                 new SystemClipboardService(),
                 new SystemDesktopFileService(),
                 new NoteService(RepositoryFactory.createNoteRepository()),
@@ -86,6 +90,7 @@ public class DesktopToolsCommandHandler implements CommandHandler {
     public DesktopToolsCommandHandler(AppLauncherService launcherService, NoteService noteService, ReminderService reminderService) {
         this(AppConfig.load(),
                 launcherService,
+                new AppCatalogService(),
                 new SystemClipboardService(),
                 new SystemDesktopFileService(),
                 noteService,
@@ -96,6 +101,7 @@ public class DesktopToolsCommandHandler implements CommandHandler {
 
     private DesktopToolsCommandHandler(AppConfig appConfig,
             AppLauncherService launcherService,
+            AppCatalogService appCatalogService,
             ClipboardService clipboardService,
             DesktopFileService desktopFileService,
             NoteService noteService,
@@ -103,6 +109,7 @@ public class DesktopToolsCommandHandler implements CommandHandler {
             TaskSessionState taskSessionState,
             FocusSessionState focusSessionState) {
         this(launcherService,
+                appCatalogService,
                 clipboardService,
                 desktopFileService,
                 noteService,
@@ -115,6 +122,7 @@ public class DesktopToolsCommandHandler implements CommandHandler {
     }
 
     public DesktopToolsCommandHandler(AppLauncherService launcherService,
+            AppCatalogService appCatalogService,
             ClipboardService clipboardService,
             DesktopFileService desktopFileService,
             NoteService noteService,
@@ -123,6 +131,7 @@ public class DesktopToolsCommandHandler implements CommandHandler {
             FocusSessionState focusSessionState,
             boolean smokeLaunchersEnabled) {
         this(launcherService,
+                appCatalogService,
                 clipboardService,
                 desktopFileService,
                 noteService,
@@ -135,6 +144,7 @@ public class DesktopToolsCommandHandler implements CommandHandler {
     }
 
     public DesktopToolsCommandHandler(AppLauncherService launcherService,
+            AppCatalogService appCatalogService,
             ClipboardService clipboardService,
             DesktopFileService desktopFileService,
             NoteService noteService,
@@ -145,6 +155,7 @@ public class DesktopToolsCommandHandler implements CommandHandler {
             boolean fileOpenEnabled,
             boolean clipboardWriteEnabled) {
         this.launcherService = launcherService;
+        this.appCatalogService = appCatalogService;
         this.clipboardService = clipboardService;
         this.desktopFileService = desktopFileService;
         this.noteService = noteService;
@@ -166,6 +177,7 @@ public class DesktopToolsCommandHandler implements CommandHandler {
             boolean fileOpenEnabled,
             boolean clipboardWriteEnabled) {
         this(launcherService,
+                new AppCatalogService(),
                 clipboardService,
                 desktopFileService,
                 noteService,
@@ -182,6 +194,7 @@ public class DesktopToolsCommandHandler implements CommandHandler {
             ReminderService reminderService,
             boolean smokeLaunchersEnabled) {
         this(launcherService,
+                new AppCatalogService(),
                 new SystemClipboardService(),
                 new SystemDesktopFileService(),
                 noteService,
@@ -213,6 +226,10 @@ public class DesktopToolsCommandHandler implements CommandHandler {
 
         if (lower.contains("daily briefing") || lower.contains("good morning")) {
             return dailyBriefing();
+        }
+
+        if (isAppListRequest(lower)) {
+            return handleAppList();
         }
 
         if (isFocusRequest(lower)) {
@@ -298,6 +315,14 @@ public class DesktopToolsCommandHandler implements CommandHandler {
                 || lower.equals("features");
     }
 
+    private boolean isAppListRequest(String lower) {
+        return lower.startsWith("list apps")
+                || lower.startsWith("show apps")
+                || lower.startsWith("installed apps")
+                || lower.startsWith("list all apps")
+                || lower.startsWith("show all apps");
+    }
+
     private boolean isSystemInfoRequest(String lower) {
         return lower.contains("system info")
                 || lower.contains("device info")
@@ -372,10 +397,20 @@ public class DesktopToolsCommandHandler implements CommandHandler {
                 - Dev demo: start work mode (only when dev smoke launchers are enabled)
                 - File open actions: %s
                 - Clipboard write actions: %s
+                - App inventory: list apps, show apps, installed apps
             - Safety: confirm open, action log
             """.formatted(
                 fileOpenEnabled ? "enabled" : "disabled",
                 clipboardWriteEnabled ? "enabled" : "disabled");
+    }
+
+    private String handleAppList() {
+        var apps = appCatalogService.discoverApps(25);
+        if (apps.isEmpty()) {
+            return "I couldn't discover any launchable apps on this system.";
+        }
+
+        return appCatalogService.formatApps(apps);
     }
 
     private String dailyBriefing() {

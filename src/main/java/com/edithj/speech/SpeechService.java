@@ -36,4 +36,8 @@ public class SpeechService {
     public boolean isListening() {
         return speechRecognizer.isListening();
     }
+
+    public String unavailableReason() {
+        return speechRecognizer.unavailableReason();
+    }
 }
