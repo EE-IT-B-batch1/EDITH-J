@@ -69,11 +69,24 @@ public class AppCatalogService {
             return Optional.empty();
         }
 
-        List<AppCatalogEntry> apps = discoverApps(200);
+        Map<String, AppCatalogEntry> aliases = knownAppAliases();
+        AppCatalogEntry exactAlias = aliases.get(normalized);
+        if (exactAlias != null) {
+            return Optional.of(exactAlias);
+        }
+
+        Map<String, AppCatalogEntry> candidates = new LinkedHashMap<>();
+        for (AppCatalogEntry aliasEntry : aliases.values()) {
+            addEntry(candidates, aliasEntry);
+        }
+        for (AppCatalogEntry discovered : discoverApps(200)) {
+            addEntry(candidates, discovered);
+        }
+
         AppCatalogEntry best = null;
         int bestScore = 0;
 
-        for (AppCatalogEntry entry : apps) {
+        for (AppCatalogEntry entry : candidates.values()) {
             int score = score(normalized, normalizeQuery(entry.displayName()), normalizeQuery(entry.launchTarget()));
             if (score > bestScore) {
                 bestScore = score;
